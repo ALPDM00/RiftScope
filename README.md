@@ -8,10 +8,10 @@ Windows x64，两个版本任选其一。
 
 | 版本 | 适用场景 |
 | --- | --- |
-| [安装版 EXE](https://github.com/ALPDM00/RiftScope-/releases/download/v1.0.0/RiftScope-1.0.0-x64-setup.exe) | 日常使用，可选择安装目录和快捷方式 |
-| [独立版 EXE](https://github.com/ALPDM00/RiftScope-/releases/download/v1.0.0/RiftScope-1.0.0-x64-portable.exe) | 无需安装，下载后直接运行，会在本机保存设置和缓存 |
+| [安装版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.0/RiftScope-1.0.0-x64-setup.exe) | 日常使用，可选择安装目录和快捷方式 |
+| [独立版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.0/RiftScope-1.0.0-x64-portable.exe) | 无需安装，下载后直接运行，会在本机保存设置和缓存 |
 
-[最新版本和 SHA-256 校验文件](https://github.com/ALPDM00/RiftScope-/releases/latest) · [反馈问题](https://github.com/ALPDM00/RiftScope-/issues)
+[最新版本和 SHA-256 校验文件](https://github.com/ALPDM00/RiftScope/releases/latest) · [反馈问题](https://github.com/ALPDM00/RiftScope/issues)
 
 ## 界面预览
 
@@ -50,7 +50,7 @@ Get-FileHash .\RiftScope-1.0.0-x64-*.exe -Algorithm SHA256
 
 ## 源码与构建
 
-[main 分支](https://github.com/ALPDM00/RiftScope-/tree/main) 提供当前 Electron 版的完整应用源码。首次发布的 v1.0.0 标签创建于源码公开前，需要源码请下载 [main 分支 ZIP](https://github.com/ALPDM00/RiftScope-/archive/refs/heads/main.zip)。运行程序请使用上面的 EXE。
+[main 分支](https://github.com/ALPDM00/RiftScope/tree/main) 提供当前 Electron 版的完整应用源码。首次发布的 v1.0.0 标签创建于源码公开前，需要源码请下载 [main 分支 ZIP](https://github.com/ALPDM00/RiftScope/archive/refs/heads/main.zip)。运行程序请使用上面的 EXE。
 
 | 目录 | 内容 |
 | --- | --- |

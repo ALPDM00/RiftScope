@@ -2,7 +2,7 @@
   "name": "rift-scope",
   "productName": "RIFTSCOPE 观峡",
   "version": "1.0.0",
-  "releaseRepo": "ALPDM00/RiftScope-",
+  "releaseRepo": "ALPDM00/RiftScope",
   "description": "RIFTSCOPE 观峡· 英雄联盟国服本地战绩速查",
   "main": "main.js",
   "private": true,
