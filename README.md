@@ -13,6 +13,23 @@ Windows x64，两个版本任选其一。
 
 [最新版本和 SHA-256 校验文件](https://github.com/ALPDM00/RiftScope-/releases/latest) · [反馈问题](https://github.com/ALPDM00/RiftScope-/issues)
 
+## 界面预览
+
+截图来自 1.0 的模拟对局，玩家和战绩均为演示数据。点击图片可查看原图。
+
+[![个人主页，展示近 20 场胜率、评分、战绩和排位信息](docs/screenshots/home.png)](docs/screenshots/home.png)
+
+| 局内速查 · 队友近十场表现 | 对局详情 · 伤害构成与全场排行 |
+| --- | --- |
+| [![局内速查](docs/screenshots/live.png)](docs/screenshots/live.png) | [![对局详情](docs/screenshots/match.png)](docs/screenshots/match.png) |
+
+<details>
+<summary>查看主题、赛事配色与日夜模式</summary>
+
+[![主题设置](docs/screenshots/themes.png)](docs/screenshots/themes.png)
+
+</details>
+
 ## 使用指南
 
 1. 登录英雄联盟国服客户端，打开观峡，等待自动连接。
@@ -31,6 +48,43 @@ Windows x64，两个版本任选其一。
 Get-FileHash .\RiftScope-1.0.0-x64-*.exe -Algorithm SHA256
 ```
 
-本仓库用于分发版本和收集反馈。GitHub 自动生成的 Source code 压缩包不包含可运行程序。反馈时请隐去账号、凭据和个人信息。
+## 源码与构建
+
+[main 分支](https://github.com/ALPDM00/RiftScope-/tree/main) 提供当前 Electron 版的完整应用源码。首次发布的 v1.0.0 标签创建于源码公开前，需要源码请下载 [main 分支 ZIP](https://github.com/ALPDM00/RiftScope-/archive/refs/heads/main.zip)。运行程序请使用上面的 EXE。
+
+| 目录 | 内容 |
+| --- | --- |
+| `main.js`、`preload.js`、`src/main/` | 桌面窗口、客户端连接、战绩处理和更新检查 |
+| `ui/` | 页面、主题、评分、图表与战报 |
+| `test/` | 自动化测试与模拟对局 |
+| `tools/` | 安装器、打包脚本与性能测试 |
+| `seed/` | 随包提供的公开游戏数据和图标 |
+
+### 本地运行
+
+使用 Windows x64、Node.js 24 和 PowerShell 7。将 [Electron 41.10.7](https://github.com/electron/electron/releases/tag/v41.10.7) 的 Windows x64 运行时解压到 `runtime/`，确认存在 `runtime/electron.exe`。在全新检出的项目根目录运行以下命令。
+
+```powershell
+node --test test/*.test.js
+New-Item -ItemType Directory -Force -Path data/ddragon,dist,.build | Out-Null
+Copy-Item -Path seed/* -Destination data/ddragon -Recurse
+node tools/seed.cjs
+./启动.bat
+```
+
+如需离线预览，用 `node tools/bench.cjs screens 1 25` 替换最后一行。模拟界面截图会写入独立的 `.build/bench-*` 目录。首次准备资源只需复制一次，后续运行保留自己的数据目录。
+
+### 构建 Windows 版本
+
+安装 NSIS 3，确保 `makensis.exe` 在 PATH 中。安装版还需要 Windows .NET Framework 4.x 的 64 位 C# 编译器和 WPF。完成上面的资源准备后执行以下命令，输出位于 `dist/`。
+
+```powershell
+./tools/build-setup.ps1 -Compiler (Get-Command makensis.exe).Source
+makensis.exe /INPUTCHARSET UTF8 /DOUTPUT_NAME=RiftScope-1.0.0-x64-portable.exe tools/portable.nsi
+```
+
+## 反馈与致谢
+
+请勿在 Issue 或提交中附带客户端凭据、真实战绩、私人备注或本机数据目录。游戏资源、赛事视觉和第三方组件权利归各自权利人所有。参见 [视觉素材来源](ui/assets/worlds-credits.txt) 和 [加载动画许可](ui/LDRS-LICENSE.txt)。
 
 观峡是独立开发的第三方工具，与 Riot Games 及腾讯无隶属关系。

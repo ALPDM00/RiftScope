@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: rift:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; frame-src 'self' about: data:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIFTSCOPE 观峡</title>
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="stylesheet" href="css/loaders.css">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="css/worlds.css">
+</head>
+<body>
+  <script src="js/worlds-motion.js"></script>
+  <dialog id="closePrompt" aria-labelledby="closeTitle">
+    <h2 id="closeTitle">关闭观峡</h2>
+    <p>托盘模式下，空闲 30 秒后释放主窗口，继续接收对局提醒。</p>
+    <label><input type="checkbox" id="rememberClose"> 记住选择，可在设置中更改</label>
+    <div><button class="btn" value="cancel">取消</button>
+      <button class="btn" value="exit">直接退出</button>
+      <button class="btn" value="tray">最小化到托盘</button>
+      <button class="btn primary" value="minimize" autofocus>最小化到任务栏</button></div>
+  </dialog>
+  <div class="app">
+    <header class="titlebar">
+      <a class="brand no-drag" href="#" id="brandBtn" title="回到主页">
+        <i class="w22-only brand-mark" aria-hidden="true"></i><b>RIFTSCOPE</b><span>观峡</span>
+      </a>
+      <div class="win-controls">
+        <button id="btnMin" title="最小化"></button>
+        <button id="btnMax" title="最大化"></button>
+        <button id="btnClose" class="close" title="关闭"></button>
+      </div>
+    </header>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button class="tab active" data-tab="profile">主页</button>
+      <button class="tab" data-tab="ongoing">局内速查</button>
+      <button class="tab" data-tab="detail">对局详情</button>
+      <button class="tab" data-tab="records">玩家记录</button>
+      <button class="tab" data-tab="report" id="reportTab">报告</button>
+      <button class="tab" data-tab="theme" id="themeTab">主题</button>
+      <button class="tab" data-tab="preferences" id="settingsTab">设置</button>
+      <span class="spacer"></span>
+      <span class="demo-actions" id="demoActions"></span>
+      <button type="button" class="conn-pill" id="connPill" data-act="open-connect" title="连接状态"><span class="dot"></span><span id="connText">未连接客户端</span></button>
+      <div class="searchbox no-drag">
+        <input id="searchInput" type="text" placeholder="搜索玩家  名字#Tag" spellcheck="false" autocomplete="off" aria-label="搜索玩家" aria-keyshortcuts="Control+k">
+        <button id="searchBtn" type="button" aria-label="查询" title="查询玩家（Ctrl + K 聚焦搜索框）">查询</button>
+        <div class="search-hist" id="searchHist"></div>
+      </div>
+    </nav>
+
+    <main id="main"><div class="view" id="view"></div></main>
+
+  </div>
+
+  <div class="overlay" id="overlay"><div id="overlayContent"></div></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/score.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/augments.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/report.js"></script>
+  <script src="js/linefield.js"></script>
+  <script src="js/profile-charts.js"></script>
+  <script src="js/worlds.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
+

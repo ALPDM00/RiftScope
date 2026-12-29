@@ -1,0 +1,252 @@
+/* LDRS · Griffin Johnston · MIT · see ../LDRS-LICENSE.txt */
+
+  .rs-ldr-square {
+    --uib-size: 35px;
+    --uib-color: black;
+    --uib-speed: 1.2s;
+    --uib-bg-opacity: .1;
+    height: var(--uib-size);
+    width: var(--uib-size);
+    transform-origin: center;
+    will-change: transform;
+    overflow: visible;
+  }
+
+  .rs-ldr-square .car {
+    fill: none;
+    stroke: var(--uib-color);
+    stroke-dasharray: 25, 75;
+    stroke-dashoffset: 0;
+    animation: rs-ldr-square-travel var(--uib-speed) linear infinite;
+    will-change: stroke-dasharray, stroke-dashoffset;
+    transition: stroke 0.5s ease;
+  }
+
+  .rs-ldr-square .track {
+    fill: none;
+    stroke: var(--uib-color);
+    opacity: var(--uib-bg-opacity);
+    transition: stroke 0.5s ease;
+  }
+
+  @keyframes rs-ldr-square-travel {
+    0% {
+      stroke-dashoffset: 0;
+    }
+
+    100% {
+      stroke-dashoffset: -100;
+    }
+  }
+
+
+  .rs-ldr-waveform {
+    --uib-size: 35px;
+    --uib-color: black;
+    --uib-speed: 1s;
+    --uib-stroke: 3.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: var(--uib-size);
+    height: calc(var(--uib-size) * 0.9);
+  }
+
+  .rs-ldr-waveform .bar {
+    width: var(--uib-stroke);
+    height: 100%;
+    background-color: var(--uib-color);
+    transition: background-color 0.3s ease;
+  }
+
+  .rs-ldr-waveform .bar:nth-child(1) {
+    animation: rs-ldr-waveform-grow var(--uib-speed) ease-in-out calc(var(--uib-speed) * -0.45)
+      infinite;
+  }
+
+  .rs-ldr-waveform .bar:nth-child(2) {
+    animation: rs-ldr-waveform-grow var(--uib-speed) ease-in-out calc(var(--uib-speed) * -0.3)
+      infinite;
+  }
+
+  .rs-ldr-waveform .bar:nth-child(3) {
+    animation: rs-ldr-waveform-grow var(--uib-speed) ease-in-out calc(var(--uib-speed) * -0.15)
+      infinite;
+  }
+
+  .rs-ldr-waveform .bar:nth-child(4) {
+    animation: rs-ldr-waveform-grow var(--uib-speed) ease-in-out infinite;
+  }
+
+  @keyframes rs-ldr-waveform-grow {
+    0%,
+    100% {
+      transform: scaleY(0.3);
+    }
+
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+
+  .rs-ldr-hatch {
+    --uib-size: 28;
+    --uib-color: black;
+    --uib-speed: 3.5s;
+    --uib-stroke: 4;
+    --uib-mult: calc(var(--uib-size) / var(--uib-stroke));
+    --uib-stroke-px: calc(var(--uib-stroke) * 1px);
+    --uib-size-px: calc(var(--uib-size) * 1px);
+    position: relative;
+    height: var(--uib-size-px);
+    width: var(--uib-size-px);
+  }
+
+  .rs-ldr-hatch .line {
+    position: absolute;
+    top: calc(50% - var(--uib-stroke-px) / 2);
+    left: calc(50% - var(--uib-stroke-px) / 2);
+    width: var(--uib-stroke-px);
+    height: var(--uib-stroke-px);
+    background-color: var(--uib-color);
+    animation: rs-ldr-hatch-center-line var(--uib-speed) ease infinite;
+    transition: background-color 0.3s ease;
+  }
+
+  .rs-ldr-hatch::before,
+  .rs-ldr-hatch::after {
+    content: '';
+    position: absolute;
+    width: var(--uib-stroke-px);
+    height: var(--uib-stroke-px);
+    background-color: var(--uib-color);
+    animation: rs-ldr-hatch-explore var(--uib-speed) ease infinite;
+    transition: background-color 0.3s ease;
+  }
+
+  .rs-ldr-hatch::after {
+    animation-delay: calc(var(--uib-speed) * -0.5);
+  }
+
+  @keyframes rs-ldr-hatch-center-line {
+    0%,
+    25%,
+    50%,
+    75%,
+    100% {
+      transform: scaleX(1) scaleY(1);
+    }
+    12.5%,
+    62.5% {
+      transform: scaleX(var(--uib-mult)) scaleY(1);
+    }
+    37.5%,
+    87.5% {
+      transform: scaleX(1) scaleY(var(--uib-mult));
+    }
+  }
+
+  @keyframes rs-ldr-hatch-explore {
+    0%,
+    100% {
+      transform: scaleX(1) scaleY(1) translate(0%, 0%);
+      transform-origin: top left;
+      top: 0;
+      left: 0;
+    }
+
+    12.5% {
+      transform: scaleX(var(--uib-mult)) scaleY(1) translate(0%, 0%);
+      transform-origin: top left;
+      top: 0;
+      left: 0;
+    }
+
+    12.50001% {
+      transform: scaleX(var(--uib-mult)) scaleY(1) translate(0%, 0%);
+      transform-origin: top right;
+      top: 0;
+      left: initial;
+      right: 0;
+    }
+
+    25% {
+      transform: scaleX(1) scaleY(1) translate(0%, 0%);
+      transform-origin: top right;
+      top: 0;
+      left: initial;
+      right: 0;
+    }
+
+    37.5% {
+      transform: scaleX(1) scaleY(var(--uib-mult)) translate(0%, 0%);
+      transform-origin: top right;
+      top: 0;
+      left: initial;
+      right: 0;
+    }
+
+    37.5001% {
+      transform: scaleX(1) scaleY(var(--uib-mult)) translate(0%, 0%);
+      transform-origin: bottom right;
+      top: initial;
+      bottom: 0;
+      left: initial;
+      right: 0;
+    }
+
+    50% {
+      transform: scaleX(1) scaleY(1) translate(0%, 0%);
+      transform-origin: bottom right;
+      top: initial;
+      bottom: 0;
+      left: initial;
+      right: 0;
+    }
+
+    62.5% {
+      transform: scaleX(var(--uib-mult)) scaleY(1) translate(0%, 0%);
+      transform-origin: bottom right;
+      top: initial;
+      bottom: 0;
+      left: initial;
+      right: 0;
+    }
+
+    62.5001% {
+      transform: scaleX(var(--uib-mult)) scaleY(1) translate(0%, 0%);
+      transform-origin: bottom left;
+      top: initial;
+      bottom: 0;
+      left: 0;
+    }
+
+    75% {
+      transform: scaleX(1) scaleY(1) translate(0%, 0%);
+      transform-origin: bottom left;
+      top: initial;
+      bottom: 0;
+      left: 0;
+    }
+
+    87.5% {
+      transform: scaleX(1) scaleY(var(--uib-mult)) translate(0%, 0%);
+      transform-origin: bottom left;
+      top: initial;
+      bottom: 0;
+      left: 0;
+    }
+
+    87.5001% {
+      transform: scaleX(1) scaleY(var(--uib-mult)) translate(0%, 0%);
+      transform-origin: top left;
+      top: 0;
+      left: 0;
+    }
+  }
+
+
+.rs-ldr-square, .rs-ldr-waveform, .rs-ldr-hatch { flex: none; vertical-align: middle; }
+.rs-ldr-waveform { display: inline-flex; }
+.rs-ldr-hatch { display: inline-block; }

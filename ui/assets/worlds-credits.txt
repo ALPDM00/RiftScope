@@ -1,0 +1,31 @@
+Worlds 2022 · RIFTSCOPE 观峡
+
+盾徽 worlds-shield.svg 与四套赛段配色
+按用户提供的 Worlds 2022 设计截图绘制与校准。赛事标志归 Riot Games 所有。
+
+ID 卡轮播（仅使用旗帜画面）
+Riot Games / Tendril · David Jung https://studiojung.co/work/worlds22/
+https://studiojung.co/m/worlds22-hero-flag-1600.jpg
+worlds-flags.png · 用户提供的旗帜参考图（左、右两幅）
+https://studiojung.co/m/hi/worlds22-01-1600.webp
+
+赛事主视觉 worlds-2022.png
+Riot Games / LoL Esports · Worlds 2022 Primer
+https://lolesports.com/news/worlds-2022-primer
+https://cmsassets.rgpub.io/sanity/images/dsfx7636/news_live/e1ec06957f90b022923cf04e6887ed2110298459-1600x900.png
+
+段位徽章 ranks/*.png
+Riot Games · CommunityDragon
+https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-emblem/
+
+视觉参考
+Tendril https://tendril.studio/work/worlds2022/
+David Jung https://studiojung.co/work/worlds22/
+Nidia Dias https://nidiadias.com/works/riot-worlds-22
+
+RiftScope 是非官方项目，与 Riot Games 或腾讯无隶属关系。赛事图像和游戏素材的权利归原权利人所有。
+界面使用系统字体。未随应用分发 Manuka 或 Fraktion 字体文件。
+
+worlds-ribbons.png · 根据选定的 01、02、04、05、06 参考图生成的透明织带图集。
+worlds-motion.js · 参考 Tendril Worlds 2022 案例独立绘制的 Canvas 动效，未嵌入视频。
+https://tendril.studio/work/worlds2022/

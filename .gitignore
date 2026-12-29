@@ -1,0 +1,14 @@
+/data/
+/dist/
+/.build/
+/runtime/
+/node_modules/
+/verification/
+*.log
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+Thumbs.db
+.DS_Store

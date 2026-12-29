@@ -1,0 +1,25 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {createStore} = require('../src/main/store');
+test('常用玩家只认客户端好友，过滤单次、过期和重复相遇', t=>{
+  const dir=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'rift-records-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const db=createStore(dir);
+  const now=Date.now();
+  const add=(puuid,gameId,days,relation='teammate')=>db.upsertEncounter({puuid,gameId,relation,gameCreation:now-days*86400000,championId:Number(gameId)});
+  add('a',1,3); add('b',1,3); add('b',2,2); add('a',3,1);
+  add('c',3,1); add('c','3',1); add('c',0,15);
+  add('d',2,2); add('d',3,1,'opponent'); add('expired',9,15);
+  assert.equal(db.getSettings().startMaximized,true);
+  db.saveSettings({startMaximized:false});
+  assert.equal(db.getSettings().startMaximized,false);
+  assert.ok(db.encountersList().every(r=>!r.friend));
+  const rows=db.encountersList({a:'好友'});
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows.filter(e=>e.friend).map(e=>e.puuid),['a']);
+  assert.equal(rows.find(e=>e.puuid==='a').lastChampionId,3);
+  const saved=JSON.parse(fs.readFileSync(db.path('encounters.json')));
+  assert.equal(saved.c.encounters.length,1);
+  assert.ok(!saved.expired);
+});
