@@ -26,6 +26,16 @@ function setup(t) {
   }};
   return {r,dd,dir,items,hex};
 }
+test('客户端自动重连时复用有效期内的本地资源',async t=>{
+  const {r}=setup(t);
+  await r.run('auto');
+  assert.equal(r.status().source,'本机客户端');
+  const requests=t.mock.method(r.lcu,'request');
+  const writes=t.mock.method(fs,'writeFileSync');
+  await r.run('auto');
+  assert.equal(requests.mock.callCount(),0);
+  assert.equal(writes.mock.callCount(),0);
+});
 test('本机客户端新增与下架，保留旧名称、品质和已缓存图标',async t=>{
   const {r,dd,dir,items,hex}=setup(t);
   await r.run('connect');

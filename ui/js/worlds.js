@@ -123,12 +123,12 @@
     <div class="w22-width w22-body">
       <div class="filter-head" role="group" aria-label="模式筛选">
         ${modes}
-        <span class="w22-update">已载入 ${loadedCount} / 40 场 &nbsp; · &nbsp; 更新于 ${esc(updated)}</span>
+        <span class="w22-update">已载入 ${loadedCount} 场 &nbsp; · &nbsp; 更新于 ${esc(updated)}</span>
       </div>
       ${stats(comp, winBonus)}
       <div class="w22-split">
         <section class="w22-history">
-          ${sectionTitle('近期对局', 'MATCH HISTORY', `<span class="w22-count" id="matchNote">${esc(comp.modeLabel)} &nbsp; / &nbsp; ${comp.recentCount} 场</span>`)}
+          ${sectionTitle('对局记录', 'MATCH HISTORY', `<span class="w22-count" id="matchNote">${esc(comp.modeLabel)} &nbsp; / &nbsp; 已载入 ${comp.filtered.length} 场</span>`)}
           <div class="match-list" id="matches">${matches}</div>
         </section>
         <aside class="w22-rail">

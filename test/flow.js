@@ -131,7 +131,7 @@ exports.run=async ({app,getMainWin,getBackend,store,popups,DATA_DIR})=>{
       win.webContents.send('app:navigate',{view:'detail',gameId:detail.gameId,focusPuuid:myPuuid});
       await find('.score-panel .player-name .friend');
       await find('.score-panel .player-name .party');
-      assert.deepEqual(await exec("Array.from(document.querySelectorAll('.score-panel .party'),el=>el.textContent).sort()"),['A队','A队','B队','B队','疑似单排']);
+      assert.deepEqual(await exec("Array.from(document.querySelectorAll('.score-panel .party'),el=>el.textContent).sort()"),['A队','A队','B队','B队','单排']);
       await exec(`(()=>{
         window.friendRequested=false;
         const history=RS.api.history;

@@ -15,7 +15,7 @@
   <script src="js/worlds-motion.js"></script>
   <dialog id="closePrompt" aria-labelledby="closeTitle">
     <h2 id="closeTitle">关闭观峡</h2>
-    <p>托盘模式下，空闲 30 秒后释放主窗口，继续接收对局提醒。</p>
+    <p>托盘模式下，空闲约 12 秒后释放主窗口，继续接收对局提醒。</p>
     <label><input type="checkbox" id="rememberClose"> 记住选择，可在设置中更改</label>
     <div><button class="btn" value="cancel">取消</button>
       <button class="btn" value="exit">直接退出</button>
@@ -52,7 +52,7 @@
       </div>
     </nav>
 
-    <main id="main"><div class="view" id="view"></div></main>
+    <main id="main"><div class="view" id="view"><div class="empty-state profile-wait" role="status">正在启动观峡…</div></div></main>
 
   </div>
 
@@ -67,6 +67,7 @@
   <script src="js/augments.js"></script>
   <script src="js/render.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/report.js"></script>
   <script src="js/linefield.js"></script>
   <script src="js/profile-charts.js"></script>

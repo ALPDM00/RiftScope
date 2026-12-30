@@ -49,7 +49,7 @@ function createStore(dataDir) {
   function saveSettings(patch) {
     const cur = getSettings();
     const next = Object.assign({}, cur, patch || {});
-    writeJson(f('settings.json'), next);
+    if (JSON.stringify(cur) !== JSON.stringify(next)) writeJson(f('settings.json'), next);
     return next;
   }
 
@@ -116,7 +116,7 @@ function createStore(dataDir) {
   }
 
   // encounters.json: { "<puuid>": { puuid, riotId, gameName, tagLine, region, firstMetAt, lastMetAt, encounters: [...] } }
-  function getEncounters() {
+  function getEncounters({persistCleanup=true}={}) {
     const d = readJson(f('encounters.json'), {});
     if (!d || typeof d !== 'object') return {};
     const cutoff = Date.now() - 14 * 86400000;
@@ -136,16 +136,15 @@ function createStore(dataDir) {
       player.firstMetAt = kept.at(-1).gameCreation || player.firstMetAt;
       player.lastMetAt = kept[0].gameCreation || player.lastMetAt;
     }
-    if (dirty) saveEncounters(d);
+    if (dirty && persistCleanup) saveEncounters(d);
     return d;
   }
   function saveEncounters(d) {
     writeJson(f('encounters.json'), d);
   }
 
-  // 赛后写入一条相遇记录；按 gameId + puuid 去重
-  function upsertEncounter(entry) {
-    const d = getEncounters();
+  // 同一场对局先在内存中合并，按 gameId + puuid 去重。
+  function mergeEncounter(d, entry) {
     const puuid = entry.puuid;
     if (!puuid) return null;
     const cur = d[puuid] || {
@@ -184,7 +183,13 @@ function createStore(dataDir) {
       cur.firstMetAt = Math.min(cur.firstMetAt || entry.gameCreation || 0, entry.gameCreation || 0) || cur.firstMetAt;
     }
     d[puuid] = cur;
-    saveEncounters(d);
+    return cur;
+  }
+
+  function upsertEncounter(entry) {
+    const d = getEncounters({persistCleanup:false});
+    const cur = mergeEncounter(d, entry);
+    if (cur) saveEncounters(d);
     return cur;
   }
 
@@ -241,6 +246,7 @@ function createStore(dataDir) {
     encountersList,
     getEncounters,
     saveEncounters,
+    mergeEncounter,
     upsertEncounter,
     seedWatchedFromEncounter,
     readJson,

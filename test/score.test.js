@@ -5,7 +5,7 @@ require('../ui/js/config');
 require('../ui/js/score');
 const {parties, scoreParticipant, gradeOf} = window.RS.score;
 const roster = Array.from('abcde', puuid=>({puuid}));
-function detect(groups, currentId, team = {}) {
+function detect(groups, currentId, team = {}, selfId, friends) {
   const players = {};
   for (const {puuid:id} of roster) {
     const games = groups[id] || [];
@@ -13,14 +13,21 @@ function detect(groups, currentId, team = {}) {
       gameId:games[i] || id+i, me:{teamId:team[id] || 100}
     }))};
   }
-  const result = parties(roster,players,currentId);
+  const result = parties(roster,players,currentId,selfId,friends);
   return roster.map(({puuid})=>result.get(puuid)?.label);
 }
 
 test('双排分两组，三排要求三人共同同队',()=>{
-  assert.deepEqual(detect({a:[1,2],b:[2,1],c:[3,4],d:[4,3]}),['A队','A队','B队','B队','疑似单排']);
+  assert.deepEqual(detect({a:[1,2],b:[2,1],c:[3,4],d:[4,3]}),['A队','A队','B队','B队','单排']);
+  assert.deepEqual(detect({a:[1,2],b:[1,2],c:[1,2],d:[1,2]}),['A队','A队','A队','A队','单排']);
   assert.deepEqual(detect({a:[1,2],b:[2,1],c:[1,2]}),['A队','A队','A队','疑似单排','疑似单排']);
   assert.deepEqual(detect({a:[1,2],b:[1,2,3,4],c:[3,4]}).filter(v=>v==='A队').length,2);
+});
+test('本人和同队好友参与分组，首次同玩不推断单排',()=>{
+  const friends = new Set(['b']);
+  assert.deepEqual(detect({a:[1,2],b:[1,2]},null,{},'a',friends).slice(0,2),['A队','A队']);
+  assert.deepEqual(detect({},null,{},'a',friends).slice(0,2),[undefined,undefined]);
+  assert.equal(detect({b:[1,2],c:[1,2],d:[3,4],e:[3,4]},null,{},'a')[0],undefined);
 });
 test('排除敌方、重复、当前局和十局以前的交集，隐藏身份不判单排',()=>{
   const pair = {a:[1,2],b:[1,2]};

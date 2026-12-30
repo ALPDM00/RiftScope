@@ -70,7 +70,7 @@
   }
 
   // 每名玩家只取最近十局，按同一场次、同一阵营交集推测。最多五人，穷举互不重叠的分组。
-  function parties(roster, players, currentId) {
+  function parties(roster, players, currentId, selfId, friends) {
     const ids = [...new Set(roster.map(p => p.puuid).filter(Boolean))];
     const result = new Map();
     if (ids.length > 5) return result;
@@ -96,8 +96,15 @@
     }
     visit(0,0,[],0);
     best.forEach(({indices,count},i)=>indices.forEach(j=>result.set(ids[j],{label:'AB'[i]+'队',count})));
-    if (histories.every(h=>h.size===10) && ids.length===roster.length)
-      ids.forEach(id=>{ if(!result.has(id)) result.set(id,{label:'疑似单排',count:0}); });
+    // 好友也参与历史交集。自己和好友不靠缺少交集推断单排。
+    if (ids.length===5 && roster.length===5) {
+      const lone = result.size===4;
+      const complete = histories.every(h=>h.size===10);
+      for (const id of ids) {
+        if (result.has(id) || id===selfId || friends?.has(id)) continue;
+        if (lone || complete) result.set(id,{label:lone?'单排':'疑似单排',count:0});
+      }
+    }
     return result;
   }
 

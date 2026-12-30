@@ -35,7 +35,8 @@ class LcuClient extends EventEmitter {
     const poll = () => {
       this.tick();
       // Discovery stops once connected. Keep the existing game-phase fallback.
-      this.timer = setTimeout(poll, this.connected && this.summoner?.puuid ? 2500 : 10000);
+      this.timer = setTimeout(poll, this.connected && this.summoner?.puuid ? 2500 :
+        !this.connected && this.isBackground?.() ? 30000 : 10000);
     };
     poll();
   }
@@ -293,7 +294,10 @@ class LcuClient extends EventEmitter {
   }
 
   async refreshIdentity() {
-    if (!this.connected) return null;
+    if (!this.connected) {
+      await this.tick();
+      return this.status();
+    }
     try { await this._loadIdentity(); } catch (_) {}
     return this.status();
   }

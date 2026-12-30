@@ -158,7 +158,7 @@
         const badges = [
           badge && `<span class="badge-pill gold">${esc(badge)}</span>`,
           friend && `<span class="badge-pill gold friend" data-tip="${esc(friend)}">朋友</span>`,
-          party && `<span class="badge-pill party ${party.count ? 'gold' : 'muted'}" data-tip="${party.count ? '疑似开黑 · 本场前 10 局中同队 ' + party.count + ' 次' : '本场前 10 局未发现重复同队'}">${esc(party.label)}</span>`
+          party && `<span class="badge-pill party ${party.count ? 'gold' : 'muted'}" data-tip="${party.count ? '疑似开黑 · 本场前 10 局中同队 ' + party.count + ' 次' : party.label==='单排' ? '根据其余四人的组队情况推断' : '本场前 10 局未发现重复同队'}">${esc(party.label)}</span>`
         ].filter(Boolean).join('');
         const name = p.riotId || [p.gameName, p.tagLine].filter(Boolean).join('#') || '未知玩家';
         const share = damage ? Math.round(p.damage / damage * 100) : 0;

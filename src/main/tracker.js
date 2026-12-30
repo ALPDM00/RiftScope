@@ -277,9 +277,9 @@ class GameTracker extends EventEmitter {
         this.emit('postgame-failed', { gameId, reason: lastErr ? lastErr.message : '战绩入库超时' });
         return;
       }
-      this._markSettled(gameId);
       const me = this.lcu.summoner && this.lcu.summoner.puuid;
       const result = this.archiveAndRemind(detail, me);
+      this._markSettled(gameId);
       this.emit('postgame', { detail, myPuuid: me, reminders: result.reminders, newEncounters: result.count, reason });
     } finally {
       this.postgameBusy = false;
@@ -321,7 +321,8 @@ class GameTracker extends EventEmitter {
   archiveAndRemind(detail, myPuuid) {
     const encStore = this.store;
     const watched = encStore.getWatched();
-    const encBefore = encStore.getEncounters();
+    const encounters = encStore.getEncounters({persistCleanup:false});
+    let watchedChanged = false;
     const mine = detail.participants.find((p) => p.puuid === myPuuid) || null;
     const arena = detail.queueType === 'CHERRY' || (detail.queueId >= 1700 && detail.queueId < 1800);
     const reminders = [];
@@ -330,7 +331,7 @@ class GameTracker extends EventEmitter {
       if (!validPuuid(p.puuid) || p.puuid === myPuuid) continue;
       const relation = arena || !mine ? 'unknown' : (p.teamId === mine.teamId ? 'teammate' : 'opponent');
       // 提醒需在此次相遇写入前取“上一次相遇”
-      const prevEncounters = (encBefore[p.puuid] && encBefore[p.puuid].encounters) || [];
+      const prevEncounters = encounters[p.puuid]?.encounters || [];
       const prev = prevEncounters.filter((e) => String(e.gameId) !== String(detail.gameId)).sort((a, b) => (b.gameCreation || 0) - (a.gameCreation || 0))[0] || null;
       const hit = watched[p.puuid] || this._findManualWatched(watched, p, encStore);
       if (hit) {
@@ -349,7 +350,7 @@ class GameTracker extends EventEmitter {
           });
         }
       }
-      const up = encStore.upsertEncounter({
+      const up = encStore.mergeEncounter(encounters, {
         puuid: p.puuid,
         riotId: p.riotId || p.gameName || '',
         gameName: p.gameName,
@@ -370,8 +371,14 @@ class GameTracker extends EventEmitter {
       });
       if (up) count++;
       if (watched[p.puuid]) {
-        try { encStore.updateWatched(p.puuid, { lastMetAt: detail.gameCreation || Date.now(), region: p.region || watched[p.puuid].region || this.lcu.region }); } catch (_) {}
+        watched[p.puuid].lastMetAt = detail.gameCreation || Date.now();
+        watched[p.puuid].region = p.region || watched[p.puuid].region || this.lcu.region;
+        watchedChanged = true;
       }
+    }
+    if (count) encStore.saveEncounters(encounters);
+    if (watchedChanged) {
+      try { encStore.saveWatched(watched); } catch (e) { this.log('标记更新时间保存失败',e.code); }
     }
     this.emit('encounters-changed');
     return { reminders, count };
@@ -391,6 +398,7 @@ class GameTracker extends EventEmitter {
   // 渲染层解析出昵称后调用：传入 [{puuid, riotId, championId, championName}]，返回本次命中的提醒
   remindersFor(players, meta = {}) {
     const watched = this.store.getWatched();
+    let encounters;
     const memo = this.store;
     const hits = [];
     for (const p of players || []) {
@@ -405,7 +413,8 @@ class GameTracker extends EventEmitter {
       const key = `${meta.context || 'ingame'}:${meta.gameId || 0}:${hit.puuid}`;
       if (this.reminded.has(key) || this.reminded.has(`${meta.gameId || 0}:${hit.puuid}`)) continue;
       this.reminded.add(key);
-      const enc = this.store.getEncounters()[hit.puuid];
+      encounters ??= this.store.getEncounters();
+      const enc = encounters[hit.puuid];
       const last = enc && enc.encounters && enc.encounters[0] ? enc.encounters[0] : null;
       hits.push({
         key, puuid: hit.puuid, context: meta.context || 'ingame', gameId: meta.gameId || 0,

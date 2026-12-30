@@ -365,15 +365,14 @@
       }
     }
     const token = ++S._profileToken;
-    S.profile = { puuid, isSelf, info, loading: true, error: null, games: [], ranked: null, mode: RS.QUEUE_GROUPS.find(g => g.key === S.settings.profileMode)?.key || 'all', warnings: [], token, loadedCount: 0 };
+    S.profile = { puuid, isSelf, info, loading: true, error: null, games: [], ranked: null, mode: RS.QUEUE_GROUPS.find(g => g.key === S.settings.profileMode)?.key || 'all', warnings: [], token };
     if (!opts.quiet) {
       if (opts.noSwitch || (S.view === 'profile' && opts.keepView)) renderCurrent();
       else switchView('profile');
     }
     const force = !!opts.force;
-    const [p0, p1, rk] = await Promise.allSettled([
+    const [p0, rk] = await Promise.allSettled([
       api.history(puuid, 0, 20, force),
-      api.history(puuid, 20, 20, force),
       api.ranked(puuid, force),
     ]);
     if (S.profile.token !== token) return;
@@ -389,32 +388,22 @@
     }
     const res0 = p0.value || {};
     const warnings = [];
-    let games = Array.isArray(res0.games) ? res0.games.slice() : [];
+    const history = new RS.MatchHistory(puuid);
+    history.accept(res0);
     if (res0.warning) warnings.push(res0.warning);
     else if (res0.fallback) warnings.push('SGP 不可用，已回退客户端最近 20 场（可能不完整）');
-    if (p1.status === 'fulfilled') {
-      const res1 = p1.value || {};
-      if (Array.isArray(res1.games)) games = games.concat(res1.games);
-      if (res1.warning && !res1.fallback) warnings.push('前 20 场：' + res1.warning);
-      else if (res1.fallback) warnings.push('前 20 场暂不可用（SGP 回退仅提供最近 20 场）');
-    } else {
-      warnings.push('前 20 场暂不可用：' + ((p1.reason && p1.reason.message) || '请求失败'));
+    // 第二批用于近 20 场与此前 20 场的对比。再早的战绩由用户翻页时读取。
+    if (!history.done) {
+      try { history.accept(await api.history(puuid, history.offset, 20, force)); }
+      catch { history.retry = true; }
+      if (S.profile.token !== token) return;
     }
-    if (opts.latest && !games.some(g=>String(g.gameId)===String(opts.latest.gameId))) games.unshift(opts.latest);
-    const seen = new Set(); const ded = [];
-    for (const g of games) { const k = String(g.gameId); if (seen.has(k)) continue; seen.add(k); ded.push(g); }
-    ded.sort((a, b) => (b.gameCreation || 0) - (a.gameCreation || 0));
-    if (ded.length > 40) ded.length = 40;
-    const views = [];
-    for (const g of ded) {
-      const me = g.participants.find((p) => p.puuid === puuid);
-      if (me) views.push(Object.assign({}, g, { me }));
-    }
-    S.profile.games = views;
+    if (opts.latest) history.append([opts.latest]);
+    S.profile.history = history;
+    S.profile.games = history.games;
     S.profile.updatedAt = Date.now();
-    S.profile.loadedCount = ded.length;
     S.profile.warnings = warnings;
-    if (ded.length && !views.length) warnings.push('战绩响应缺少玩家身份标识，无法匹配本人数据');
+    if (res0.games?.length && !history.games.length) warnings.push('战绩响应缺少玩家身份标识，无法匹配本人数据');
     S.profile.ranked = rk.status === 'fulfilled' ? rk.value : { ok: false, error: (rk.reason && rk.reason.message) || '段位暂不可读', solo: null, flex: null };
     S.profile.loading = false;
     if (S.view === 'profile') renderCurrent();
@@ -428,7 +417,7 @@
         }
       }).catch(() => {});
     }
-    if (isSelf) {
+    if (isSelf && (S.settings.lastPlayer?.puuid!==puuid || S.settings.lastPlayer.gameName!==info.gameName || S.settings.lastPlayer.tagLine!==info.tagLine)) {
       S.settings.lastPlayer = { puuid, gameName: info.gameName, tagLine: info.tagLine };
       api.saveSettings({ lastPlayer: S.settings.lastPlayer }).catch(() => {});
     }
@@ -440,6 +429,52 @@
     if (gd.ids && gd.ids.includes(Number(g.queueId))) return true;
     if (gd.queueTypes && gd.queueTypes.includes(String(g.queueType || '').toUpperCase())) return true;
     return false;
+  }
+
+  async function changeMatchPage(direction) {
+    const pf = S.profile;
+    const history = pf.history;
+    if (!history || history.busy) return;
+    const group = RS.QUEUE_GROUPS.find(g=>g.key===pf.mode);
+    const active = () => S.profile===pf && S.view==='profile' && pf.mode===group.key;
+    const matches = g=>inModeGroup(g,group);
+    const startPage = history.page;
+    if (direction==='prev') history.page = Math.max(0,history.page-1);
+    else {
+      history.busy = true;
+      history.retry = false;
+      const before = pf.games.filter(matches).length;
+      document.querySelectorAll('.history-pager button').forEach(b=>b.disabled=true);
+      document.querySelectorAll('.history-pager [role=status]').forEach(s=>s.textContent='正在加载…');
+      try {
+        await history.advance(matches,api.history,active);
+        if (active() && history.page===startPage && pf.games.filter(matches).length===before)
+          U.toast(history.done ? '已到最后一页' : '这批战绩没有匹配的对局，可继续往前查找');
+      } catch (e) {
+        history.retry = true;
+        if (active()) U.toast('加载失败，可重试：'+e.message,'error');
+      } finally {
+        history.busy = false;
+      }
+    }
+    if (S.profile!==pf || S.view!=='profile') return;
+    renderCurrent();
+    if (active() && history.page!==startPage) {
+      const list = document.getElementById('matches');
+      list?.scrollIntoView({block:'start'});
+      list?.querySelector('.history-pager button:enabled')?.focus({preventScroll:true});
+    }
+  }
+
+  function matchPager(history, count) {
+    const page = history.page+1;
+    const next = history.retry ? '重试' : count<page*20 && !history.done ? '加载更多' : '下一页';
+    const label = history.busy ? '正在加载…' : '第 '+page+' 页 · '+Math.max(0,Math.min(20,count-history.page*20))+' 场';
+    return `<nav class="history-pager" aria-label="战绩翻页">
+      <button type="button" data-act="match-page" data-dir="prev" ${!history.page || history.busy?'disabled':''}>上一页</button>
+      <span role="status">${label}</span>
+      <button type="button" data-act="match-page" data-dir="next" ${!history.canAdvance(count) || history.busy?'disabled':''}>${next}</button>
+    </nav>`;
   }
 
   function statsOf(scored) {
@@ -626,7 +661,7 @@
     const labels = [pf.isSelf ? '我的主页' : '他人主页',
       pf.isSelf && !isOnline && '离线缓存', w && ['已标记',...(w.tags || []),w.note].filter(Boolean).join(' · '), ...pf.warnings]
       .filter(Boolean).map((text, i) => `<span class="${badge}${qlf && !i ? ' fill' : swiss && i ? ' out' : ''}">${esc(text)}</span>`).join('');
-    const details = `<span class="cell">近 40 场已载入 <b>${pf.loadedCount}</b> 场</span>
+    const details = `<span class="cell">已载入 <b>${pf.games.length}</b> 场</span>
       <span class="cell">当前筛选 <b>${esc(comp.modeLabel)}</b></span>
       <span class="cell">更新 ${esc(U.fmtDate(Date.now()).slice(5))}</span>`;
     const button = (act, text, primary = false) => {
@@ -684,7 +719,9 @@
     const row = swiss ? 'mrow' : 'match-row';
     const head = studio || !recent.length ? '' : `<div class="${row} head"><span>结果</span>${swiss ? '<span></span>' : ''}<span>英雄 / 表现</span><span>模式 / 时间</span><span>KDA</span><span>评分</span><span>装备与强化</span></div>`;
     const ownId = !pf.isSelf && selfInfo()?.puuid;
-    const matches = head + (comp.scored.map((v, index) => {
+    const pager = matchPager(pf.history,comp.filtered.length);
+    const shown = pf.history.page ? RS.score.scoreRecent(pf.history.visible(comp.filtered),S.scoreCfg).scored : comp.scored;
+    const matches = pager + head + (shown.map((v, index) => {
       const me = v.me;
       const c = U.champion(meta, me.championId, me.championName);
       const icon = U.imgBox(c.icon, c.name, 'glyph', (c.name || '?').slice(0, 1));
@@ -697,13 +734,13 @@
         <div class="${swiss ? 'kcell' : 'cell kda'}"><b>${me.kills}/${me.deaths}/${me.assists}</b><small>KDA ${U.fmtKda(me.kills, me.deaths, me.assists)}</small></div>
         <div class="${swiss ? 'scell' : 'cell score'}"><span class="rating">${esc(RS.theme.gradeName(v.score.grade))}</span><small>${v.score.total.toFixed(1)}</small></div>
         <div class="match-kit">${RS.render.itemsInline(meta, me.items)}${me.augments?.length ? `<div class="augment-list">${RS.render.augmentsHtml(me.augments)}</div>` : ''}</div></div>`;
-    }).join('') || '<div class="empty">当前筛选下暂无对局<small>请切换到其他模式。</small></div>');
+    }).join('') || '<div class="empty">已载入的战绩中没有该模式的对局</div>') + (shown.length>5 ? pager : '');
     const heroTable = comp.heroList.length ? `<table class="${studio ? 'table' : 'htable'}"><thead><tr><th>英雄</th><th class="num">场次</th><th class="num">选用率</th><th class="num">胜率</th><th class="num">场均 KDA</th><th class="num">场均评分</th></tr></thead><tbody>${comp.heroList.map((h, i) => `<tr class="${!i ? 'top' : ''}"><td><div class="hname">${U.imgBox(h.icon, h.name, 'glyph', (h.name || '?').slice(0, 1))}<span>${esc(h.name)}</span></div></td><td class="num">${h.count}</td><td class="num">${Math.round(h.pickRate)}%</td><td class="num">${Math.round(h.winrate)}%</td><td class="num">${h.avgKda.toFixed(2)}</td><td class="num">${h.avgScore.toFixed(1)} <span class="rating">${esc(RS.theme.gradeName(h.grade))}</span></td></tr>`).join('')}</tbody></table>` : `<div class="empty"><b>暂无上榜英雄</b><small>近 20 场内使用同一英雄至少 3 次即可上榜。</small></div>`;
     const buildCards = qlf ? '' : frequencyHtml(d.builds);
     const page = content => `<div class="profile-page" data-mode="${RS.theme.mode}">${content}</div>`;
     if (worlds) {
       return page(RS.worlds.profile({ info, name, labels, heading, actions, ranks, modes,
-        comp, matches, heroTable, charts, buildCards, loadedCount: pf.loadedCount,
+        comp, matches, heroTable, charts, buildCards, loadedCount: pf.games.length,
         winBonus: S.scoreCfg.winBonus, updated: U.fmtDate(pf.updatedAt || Date.now()).slice(5) }));
     }
     if (studio) {
@@ -724,7 +761,7 @@
             <div class="sec-head">
               <div>
                 <p class="eyebrow">Recent Matches</p>
-                <h2 class="sec">近期 20 局</h2>
+                <h2 class="sec">对局记录</h2>
               </div>
               <p class="sec-note" id="matchNote">${esc(comp.modeLabel)}</p>
             </div>
@@ -770,9 +807,9 @@
           <div class="sec-head">
             <div>
               <p class="eyebrow">Recent Matches</p>
-              <h2 class="sec">近期 20 局</h2>
+              <h2 class="sec">对局记录</h2>
             </div>
-            <p class="sec-note" id="matchNote">全部模式</p>
+            <p class="sec-note" id="matchNote">${esc(comp.modeLabel)}</p>
           </div>
           <div class="card pale" id="matches">${matches}</div>
         </section>
@@ -802,7 +839,7 @@
           <section>
             <div class="band-head red">
               <span class="idx">02</span>
-              <h2>近期 20 局</h2>
+              <h2>对局记录</h2>
               <span class="note" id="matchNote">${esc(comp.modeLabel)}</span>
             </div>
             <div id="matches">${matches}</div>
@@ -838,6 +875,7 @@
   let rankTimer;
   document.addEventListener('visibilitychange', () => {
     clearTimeout(rankTimer);
+    if (!document.hidden && S.ongoing.ready) ensureSideLoaded(S.ongoing.side);
     if (!document.hidden && S.view==='detail' && S.detail.data) updateRanking(S.detail.metric);
   });
   function updateRanking(key) {
@@ -1086,6 +1124,7 @@
     p.status = 'loading'; p.error = null;
     S._ongoingLimiter(async () => {
       if (S.ongoing.players[puuid] !== p) return;
+      if (document.hidden) { p.status = 'idle'; return; }
       const req = Promise.all([api.ranked(puuid, false), api.history(puuid, 0, 20).catch((e) => ({ __error: e }))]);
       const [rk, h] = await req;
       const cur = S.ongoing.players[puuid];
@@ -1113,6 +1152,7 @@
   }
 
   function ensureSideLoaded(side) {
+    if (document.hidden) return;
     for (const p of visiblePlayers(side)) if (p.puuid) loadOngoingPlayer(p.puuid);
   }
 
@@ -1202,7 +1242,7 @@
     const flat = og.data?.arena || og.data?.unassigned;
     const side = og.side;
     const count = ongoingRoster(side).length;
-    const parties = flat || !og.friends ? new Map() : RS.score.parties(ongoingRoster(side).filter(p=>!og.friends.has(p.puuid)),og.players,og.data?.gameId);
+    const parties = flat || !og.friends ? new Map() : RS.score.parties(ongoingRoster(side),og.players,og.data?.gameId,selfInfo()?.puuid,og.friends);
     const pages = Math.ceil(count/5);
     const live = og.pending || og.ready;
     return `<section class="live-board">
@@ -1216,7 +1256,7 @@
         ${live ? '<button class="btn sm" data-act="refresh-ongoing">刷新</button>' : ''}
       </div>
       ${count ? `<div class="quick-table">
-        <div class="quick-headrow"><span>英雄 / 玩家 <span data-tip="近10局至少2次同队才标为疑似开黑，按阵营独立分组。数据不足时不推断单排。">ⓘ</span></span><span>当前段位</span><span>近 10 场汇总</span><span>近期战绩</span></div>
+        <div class="quick-headrow"><span>英雄 / 玩家 <span data-tip="近 10 局至少 2 次同队才推测组队。两组双排或一组四排时，推断余下一人为单排。">ⓘ</span></span><span>当前段位</span><span>近 10 场汇总</span><span>近期战绩</span></div>
         ${visiblePlayers(side).map(p=>ongoingRowHtml(p,parties.get(p.puuid))).join('')}
       </div>` : `<div class="ongoing-empty">${og.timeoutMsg ? '' : isWorlds() ? RS.worlds.ident() : '<div class="ring">' + U.loader('auto',42) + '</div>'}<div class="big">${esc(og.timeoutMsg || (live ? '正在读取阵容…' : S.state?.lcu?.connected ? '等待进入选人' : '等待连接客户端'))}</div></div>`}
     </section>`;
@@ -1308,7 +1348,7 @@
     const lcu = (S.state && S.state.lcu) || {};
     const body = `<div class="settings-section"><h4>连接状态</h4>
       <div class="score-preview" style="margin-bottom:10px"><b style="font-size:13px">${lcu.connected ? '已连接客户端' : '尚未连接'}</b><span>${lcu.connected ? `凭据来源：${esc(lcu.source || '—')} · 大区 ${esc((S.state.region || {}).name || '')}` : esc(lcu.error || '请先登录客户端并进入大厅')}</span></div>
-      <div class="settings-hint" style="margin-bottom:12px">自动发现顺序：① 客户端日志首行参数 → ② lockfile → ③ 进程命令行。若全部失败（例如日志被清理），可手动输入。</div>
+      <div class="settings-hint" style="margin-bottom:12px">优先检测运行中的客户端，再检查已知安装位置的日志和 lockfile。检测失败时可手动连接。</div>
       <button class="btn" data-act="retry-connect">${U.icon('refresh', 'ic-sm')}重新检测</button></div>
       <div class="settings-section"><h4>手动连接（仅本次运行内存保存）</h4>
       <div class="form-row"><label>端口 app-port</label><input type="text" id="manPort" placeholder="例如 54321" value=""></div>
@@ -1712,7 +1752,12 @@
       for (const table of wrap.querySelectorAll('table:not([data-kind=items])')) table.hidden = table.dataset.kind !== el.dataset.stat;
       return;
     }
+    if (act === 'match-page') return changeMatchPage(el.dataset.dir);
     if (act === 'jump') {
+      if (el.dataset.target.startsWith('w22-match-') && S.profile.history?.page) {
+        S.profile.history.page = 0;
+        renderCurrent();
+      }
       const target = document.getElementById(el.dataset.target);
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'start', behavior: U.reducedMotion() ? 'instant' : 'smooth' });
@@ -1721,6 +1766,7 @@
     if (act === 'mode') {
       const mode = el.dataset.mode;
       if (!RS.QUEUE_GROUPS.some(g => g.key === mode)) return;
+      S.profile.history.page = 0;
       S.profile.mode = S.settings.profileMode = mode;
       const keyboard = el.matches(':focus-visible');
       renderCurrent();

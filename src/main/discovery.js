@@ -2,10 +2,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { execFile } = require('child_process');
 
-// 国服 LCU 凭据发现：日志优先 → lockfile → 进程命令行 → （由上层/界面提供的手动输入）
+// 优先查询运行中的客户端，只在需要时回退到已知安装位置。
 // 只读本机文件与进程信息，不写任何日志中的 token。
 
 const PORT_RE = /--app-port=(\d+)/;
@@ -40,15 +39,6 @@ function exists(p) {
   try { fs.accessSync(p); return true; } catch (_) { return false; }
 }
 
-function listDrives() {
-  const drives = [];
-  for (let c = 67; c <= 90; c++) { // C..Z
-    const d = `${String.fromCharCode(c)}:/`;
-    try { if (fs.existsSync(d)) drives.push(d); } catch (_) {}
-  }
-  return drives;
-}
-
 function readRiotInstalls() {
   const out = [];
   const pf = process.env.ProgramData || 'C:/ProgramData';
@@ -79,7 +69,7 @@ function collectInstallDirs() {
   if (process.env.RIFTSCOPE_LOL_DIR) add(process.env.RIFTSCOPE_LOL_DIR);
   readRiotInstalls().forEach(add);
   const local = process.env.LOCALAPPDATA || '';
-  const drives = listDrives();
+  const systemDrive = process.env.SystemDrive || 'C:';
   const rels = [
     'WeGameApps/英雄联盟',
     'WeGameApps/英雄联盟/LeagueClient',
@@ -92,7 +82,7 @@ function collectInstallDirs() {
     'Games/英雄联盟',
     'Games/League of Legends',
   ];
-  for (const d of drives) for (const r of rels) add(d + r);
+  for (const r of rels) add(path.join(systemDrive + '/', r));
   if (local) {
     add(`${local}/WeGameApps/英雄联盟`);
     add(`${local}/Riot Games/League of Legends`);
@@ -192,10 +182,11 @@ let procCache = { at: 0, value: null };
 function scanProcess() {
   if (Date.now() - procCache.at < 8000) return procCache.value;
   return new Promise((resolve) => {
-    const cmd = 'Get-CimInstance Win32_Process -Filter "Name=\'LeagueClientUx.exe\'" | Select-Object -First 1 -ExpandProperty CommandLine';
+    const cmd = '$p = Get-CimInstance Win32_Process -ErrorAction Stop -Filter "Name=\'LeagueClientUx.exe\'" | Select-Object -First 1; if ($p) { $p.CommandLine } else { "NOT_RUNNING" }';
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { timeout: 5000, windowsHide: true }, (err, stdout) => {
       let res = null;
       if (!err && stdout) {
+        if (stdout.trim() === 'NOT_RUNNING') res = { absent:true };
         const parsed = parseArgs(stdout);
         if (parsed) res = Object.assign(parsed, { source: 'process' });
       }
@@ -222,6 +213,12 @@ class Discovery {
   }
 
   async discover() {
+    const proc = await scanProcess();
+    if (proc?.absent && !process.env.RIFTSCOPE_LOL_DIR) return null;
+    if (proc?.port && proc.token) {
+      this.lastSource = 'process';
+      return proc;
+    }
     const dirs = this.dirs();
     for (const d of dirs) {
       const r = scanLogs(d);
@@ -230,15 +227,6 @@ class Discovery {
     for (const d of dirs) {
       const r = scanLockfile(d);
       if (r) { this.lastSource = 'lockfile'; return Object.assign({}, r, { installDir: d }); }
-    }
-    const proc = await scanProcess();
-    if (proc) {
-      this.lastSource = 'process';
-      if (proc.installDir) {
-        const reg = proc.region || null;
-        return Object.assign({}, proc, { region: reg });
-      }
-      return proc;
     }
     return null;
   }

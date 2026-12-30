@@ -7,14 +7,7 @@ const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { EventEmitter } = require('events');
 
-const { Discovery } = require('./src/main/discovery');
-const { LcuClient } = require('./src/main/lcu');
-const { SgpClient } = require('./src/main/sgp');
-const { Ddragon } = require('./src/main/ddragon');
-const { GameTracker } = require('./src/main/tracker');
 const { createStore, ensureDir, readJson, writeJson } = require('./src/main/store');
-const { normalizeSummoner, normalizeHistory, normalizeLcuRanked } = require('./src/main/normalize');
-const { regionInfo } = require('./src/main/regions');
 
 const ROOT = __dirname;
 const portable = path.resolve(ROOT) === path.resolve(process.resourcesPath, 'app');
@@ -37,29 +30,37 @@ protocol.registerSchemesAsPrivileged([
 
 const ownsProfile = app.requestSingleInstanceLock();
 if (!ownsProfile) { app.quit(); return; }
-if (portable && !smoke) {
-  const archive = path.join(DATA_DIR, 'backups', 'before-1.1.0');
-  if (!fs.existsSync(path.join(archive, 'complete.json'))) {
-    const files = ['settings.json', 'watched.json', 'encounters.json'].filter(name => fs.existsSync(path.join(DATA_DIR,name)));
-    if (files.length) {
-      ensureDir(archive);
-      for (const name of files) {
-        const file = path.join(DATA_DIR,name);
-        const target = path.join(archive,name);
-        if (!fs.existsSync(target)) fs.copyFileSync(file,target,fs.constants.COPYFILE_EXCL);
-        if (!fs.readFileSync(file).equals(fs.readFileSync(target))) throw Error('个人数据备份不一致，已停止启动');
-        JSON.parse(fs.readFileSync(file,'utf8'));
+// 冷启动只预读窗口和渲染设置。首启备份、资源复制与客户端连接等动画窗口销毁后再做。
+async function prepareData() {
+  if (portable && !smoke) {
+    const archive = path.join(DATA_DIR, 'backups', 'before-1.1.0');
+    if (!fs.existsSync(path.join(archive, 'complete.json'))) {
+      const files = ['settings.json', 'watched.json', 'encounters.json'].filter(name => fs.existsSync(path.join(DATA_DIR,name)));
+      if (files.length) {
+        ensureDir(archive);
+        for (const name of files) {
+          const file = path.join(DATA_DIR,name);
+          const target = path.join(archive,name);
+          if (!fs.existsSync(target)) fs.copyFileSync(file,target,fs.constants.COPYFILE_EXCL);
+          if (!fs.readFileSync(file).equals(fs.readFileSync(target))) throw Error('个人数据备份不一致，已停止启动');
+          JSON.parse(fs.readFileSync(file,'utf8'));
+        }
+        writeJson(path.join(archive,'complete.json'),{files});
       }
-      writeJson(path.join(archive,'complete.json'),{files});
     }
   }
-}
-if (portable && !fs.existsSync(path.join(DATA_DIR, 'ddragon', 'meta.json'))) {
-  fs.cpSync(path.join(ROOT, 'seed'), path.join(DATA_DIR, 'ddragon'), { recursive:true, force:false });
+  if (portable && !fs.existsSync(path.join(DATA_DIR, 'ddragon', 'meta.json'))) {
+    const seed = path.join(ROOT, 'seed');
+    const dest = path.join(DATA_DIR, 'ddragon');
+    await fs.promises.cp(seed, dest, { recursive:true, force:false, filter:src=>src!==path.join(seed,'meta.json') });
+    // 资源复制完成才写入就绪标记，意外退出后下次可继续。
+    await fs.promises.copyFile(path.join(seed,'meta.json'), path.join(dest,'meta.json'));
+  }
 }
 const store = createStore(DATA_DIR);
 // Electron 需要在 ready 之前选择渲染方式，运行中切换留到下次启动。
-if (store.getSettings().memorySaver !== false) app.disableHardwareAcceleration();
+const startupSettings = store.getSettings();
+if (startupSettings.memorySaver !== false) app.disableHardwareAcceleration();
 
 function log(...args) {
   // 只写非敏感调试信息
@@ -81,9 +82,17 @@ const popupDedupe = new Map(); // key -> id
 // 真实后端（LCU + SGP + 追踪）
 // ---------------------------------------------------------------------------
 function createRealBackend() {
+  const { Discovery } = require('./src/main/discovery');
+  const { LcuClient } = require('./src/main/lcu');
+  const { SgpClient } = require('./src/main/sgp');
+  const { Ddragon } = require('./src/main/ddragon');
+  const { GameTracker } = require('./src/main/tracker');
+  const { normalizeSummoner, normalizeHistory, normalizeLcuRanked } = require('./src/main/normalize');
+  const { regionInfo } = require('./src/main/regions');
   const emitter = new EventEmitter();
   const discovery = new Discovery(log);
   const lcu = new LcuClient({ discovery, logger: log });
+  lcu.isBackground = () => sleeping || !mainWin || mainWin.isMinimized() || !mainWin.isVisible();
   const sgp = new SgpClient({ lcu, logger: log });
   const ddragon = new Ddragon(DATA_DIR, log);
   const { Resources } = require('./src/main/resources');
@@ -95,12 +104,20 @@ function createRealBackend() {
   resources.lcu=lcu;
   let resourceTimer, cleanupTimer;
   let initialCheck;
+  let deferredCheck = false;
+  let pendingCheck = false;
+  function checkResources() {
+    if (quitting) return;
+    deferredCheck = lcu.isBackground();
+    if (deferredCheck || pendingCheck) return;
+    if (resources.active) {
+      pendingCheck = true;
+      resources.active.then(() => { pendingCheck = false; checkResources(); });
+    } else resources.run('auto');
+  }
   lcu.on('connected',()=>{
-    if(initialCheck) {
-      clearTimeout(initialCheck);
-      initialCheck=null;
-      resources.run('connect');
-    } else resources.run('client');
+    clearTimeout(initialCheck);
+    checkResources();
   });
   const tracker = new GameTracker({ lcu, sgp, store, log });
   class LimitedMap extends Map {
@@ -264,16 +281,20 @@ function createRealBackend() {
     emitter,
     ddragon, resources,
     start: async () => {
-      ddragon.loadMeta();
-      initialCheck=setTimeout(()=>{initialCheck=null;resources.run('auto');},5000);
+      if (!ddragon.meta) ddragon.loadMeta();
+      initialCheck=setTimeout(checkResources,5000);
       cleanupTimer=setInterval(()=>{
-        if(resources.cleanup()) resources.notify(ddragon.getMeta());
+        if(!lcu.isBackground() && resources.cleanup()) resources.notify(ddragon.getMeta());
       },3600000);
-      resourceTimer=setInterval(()=>resources.run('auto'),12*3600000);
+      resourceTimer=setInterval(checkResources,12*3600000);
       lcu.start();
       tracker.start();
     },
     stop: () => { clearTimeout(initialCheck);clearInterval(resourceTimer);clearInterval(cleanupTimer);tracker.stop(); lcu.stop(); },
+    foreground() {
+      if (deferredCheck) checkResources();
+      if (!lcu.connected) lcu.tick();
+    },
     releaseViewCaches() {
       historyCache.clear();
       detailCache.clear();
@@ -317,6 +338,7 @@ function createRealBackend() {
 function handle(channel, fn) {
   ipcMain.handle(channel, async (event, payload) => {
     try {
+      await dataReady;
       const data = await fn(payload || {}, event);
       return { ok: true, data };
     } catch (e) {
@@ -444,7 +466,7 @@ function showStartup(win, showMain) {
   const reveal = event => {
     if (event.sender === overlay.webContents && !win.isDestroyed() && !sleeping && !quitting && !switchedAway) {
       win.showInactive();
-      if (store.getSettings().startMaximized !== false) win.maximize();
+      if (startupSettings.startMaximized !== false) win.maximize();
     }
   };
   // 在动画窗口释放焦点前记住用户是否切换到了其他应用。
@@ -489,13 +511,16 @@ function createMainWindow() {
   });
   mainWin = win;
   ready = false;
+  win.on('show', () => backend?.foreground?.());
+  win.on('restore', () => backend?.foreground?.());
   const coldStart = !snapshot && !pendingNav && !smoke;
   win.loadFile(path.join(WEB_DIR, 'index.html'), {query: snapshot || pendingNav ? {resume:'1'} : {}});
   win.once('ready-to-show', () => {
     const showMain = (activate = true) => {
+      finishStartup();
       if (smoke || sleeping || quitting || win.isDestroyed()) return;
       if (!win.isVisible()) win.showInactive();
-      if ((coldStart ? store.getSettings().startMaximized !== false : wasMaximized) && !win.isMaximized()) {
+      if ((coldStart ? startupSettings.startMaximized !== false : wasMaximized) && !win.isMaximized()) {
         if (activate) win.maximize();
         else win.once('focus', () => { if (!win.isDestroyed()) win.maximize(); });
       }
@@ -510,7 +535,6 @@ function createMainWindow() {
       try { showStartup(win, showMain); }
       catch (error) { log('Startup overlay', error.message); showMain(); }
     } else showMain();
-    sendState();
     if (smoke) {
       // A distinct status confirms that both preload and the bundled renderer ran.
       const check = setInterval(async () => {
@@ -794,7 +818,6 @@ function registerIpc() {
   handle('release:info', () => ({version, enabled:releases.validRepo(repo)}));
   handle('release:check', () => releases.check(net,repo,version));
   handle('app:state', async () => {
-    await ensureBackendStarted();
     return Object.assign({}, backend.getState(), {
       ddragon: backend.ddragon ? backend.ddragon.getMeta() : null,
       settings: store.getSettings(),
@@ -802,7 +825,6 @@ function registerIpc() {
     });
   });
   handle('lcu:refresh', async () => {
-    await ensureBackendStarted();
     const st = await backend.refreshIdentity();
     const full = Object.assign({}, st, { ddragon: backend.ddragon ? backend.ddragon.getMeta() : null, settings: store.getSettings(), mock: MOCK });
     sendToMain('lcu:status', full);
@@ -846,10 +868,6 @@ function registerIpc() {
   });
   handle('ongoing:get', async options => backend.ongoing(!!options?.refresh));
   handle('reminders:check', async ({ players, meta }) => backend.checkReminders(players || [], meta || {}));
-  if (!backend.resources) {
-    const { Resources }=require('./src/main/resources');
-    backend.resources=new Resources(backend.ddragon,(url,opts)=>net.fetch(url,opts),meta=>sendToMain('ddragon:updated',meta),store.getSettings().autoResources!==false);
-  }
   handle('resources:status',()=>backend.resources.status());
   handle('resources:auto',async ({enabled})=>{
     if(typeof enabled!=='boolean') throw Error('自动更新选项无效');
@@ -1002,20 +1020,26 @@ function registerIpc() {
 // ---------------------------------------------------------------------------
 // 后端启动与事件
 // ---------------------------------------------------------------------------
-let backendStartPromise = null;
-async function ensureBackendStarted() {
-  if (backend) return backend;
+let finishStartup;
+const dataReady = new Promise(resolve => { finishStartup = resolve; }).then(async () => {
+  if (quitting) return;
+  await prepareData();
+  if (quitting) return;
   if (MOCK) {
     const { createMockBackend } = require('./test/mock');
     backend = createMockBackend({ store, log, dataDir: DATA_DIR });
+    const { Resources }=require('./src/main/resources');
+    backend.resources=new Resources(backend.ddragon,(url,opts)=>net.fetch(url,opts),meta=>sendToMain('ddragon:updated',meta),store.getSettings().autoResources!==false);
   } else {
     backend = createRealBackend();
   }
   wireBackend(backend);
-  backendStartPromise = Promise.resolve(backend.start()).catch((e) => log('backend start: ' + e.message));
-  await backendStartPromise;
-  return backend;
-}
+  await backend.start();
+});
+dataReady.catch(error => {
+  if (!quitting && !smoke) dialog.showErrorBox('观峡启动失败', error.message);
+  app.quit();
+});
 
 function wireBackend(b) {
   const em = b.emitter;
@@ -1083,10 +1107,10 @@ if (ownsProfile) {
       }
     });
 
-    await ensureBackendStarted();
     registerIpc();
     createMainWindow();
     if (MOCK && process.env.RIFTSCOPE_E2E) {
+      await dataReady;
       // 仅离线自测：从主进程驱动界面并抓图，结果写到 data/e2e/
       require('./test/e2e').run({
         app, getMainWin: () => mainWin, getBackend: () => backend, store, popups, DATA_DIR, log,

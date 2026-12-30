@@ -2,14 +2,14 @@
 
 面向《英雄联盟》国服玩家的 Windows 桌面战绩工具。连接本机客户端后，可以查看近期表现、局内阵容和赛后数据。
 
-## 下载 1.0
+## 下载 1.0.1
 
 Windows x64，两个版本任选其一。
 
 | 版本 | 适用场景 |
 | --- | --- |
-| [安装版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.0/RiftScope-1.0.0-x64-setup.exe) | 日常使用，可选择安装目录和快捷方式 |
-| [独立版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.0/RiftScope-1.0.0-x64-portable.exe) | 无需安装，下载后直接运行，会在本机保存设置和缓存 |
+| [安装版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.1/RiftScope-1.0.1-x64-setup.exe) | 日常使用，可选择安装目录和快捷方式 |
+| [独立版 EXE](https://github.com/ALPDM00/RiftScope/releases/download/v1.0.1/RiftScope-1.0.1-x64-portable.exe) | 无需安装，下载后直接运行，会在本机保存设置和缓存 |
 
 [最新版本和 SHA-256 校验文件](https://github.com/ALPDM00/RiftScope/releases/latest) · [反馈问题](https://github.com/ALPDM00/RiftScope/issues)
 
@@ -33,10 +33,14 @@ Windows x64，两个版本任选其一。
 ## 使用指南
 
 1. 登录英雄联盟国服客户端，打开观峡，等待自动连接。
-2. 在个人主页查看近期战绩，点击单局查看十人数据、装备、强化和伤害排行。局内速查可识别客户端好友。组队标签根据近期同队记录推测，可能有误。
+2. 在主页用“上一页”和“下一页”查看战绩，每页最多 20 场。筛选模式后可以用“加载更多”补齐当前页。翻页只改变对局列表，胜率和评分仍按当前模式最近 20 场计算。点击单局查看十人数据、装备、强化和伤害排行。
 3. 在设置中自定义评级名称、评分权重和启动窗口。缩到托盘后，空闲约 12 秒会释放主窗口，保留对局监听和提醒。双击托盘图标即可恢复。
 
 默认开启节省内存模式。如果动画不够流畅，可在设置中选择硬件加速，完全退出后重新启动。
+
+局内速查把好友纳入同队判断。近 10 局至少两次同队才推测为一组，缺少共同战绩时本人只显示“我”。完整五人阵容中，如果推测出两组双排或一组四排，剩余的普通玩家标为“单排”。这些标签均为推测。
+
+建议安装在内置盘。安装版和独立版默认在 `%APPDATA%\RiftScope` 保存设置、记录与缓存。启动动画关闭后才连接客户端并准备资源。最小化到任务栏会保留窗口，缩到托盘后空闲时会释放窗口。两种方式均保留对局监听和赛后记录。移除安装盘前，请从托盘完全退出观峡。
 
 ## 更新与校验
 
@@ -45,12 +49,12 @@ Windows x64，两个版本任选其一。
 当前 EXE 未做代码签名。可在下载目录打开 PowerShell，使用以下命令计算哈希值，与发布页对应的 `.sha256` 文件核对。
 
 ```powershell
-Get-FileHash .\RiftScope-1.0.0-x64-*.exe -Algorithm SHA256
+Get-FileHash .\RiftScope-1.0.1-x64-*.exe -Algorithm SHA256
 ```
 
 ## 源码与构建
 
-[main 分支](https://github.com/ALPDM00/RiftScope/tree/main) 提供当前 Electron 版的完整应用源码。首次发布的 v1.0.0 标签创建于源码公开前，需要源码请下载 [main 分支 ZIP](https://github.com/ALPDM00/RiftScope/archive/refs/heads/main.zip)。运行程序请使用上面的 EXE。
+下载 [v1.0.1 对应源码](https://github.com/ALPDM00/RiftScope/archive/refs/tags/v1.0.1.zip)，或浏览 [main 分支](https://github.com/ALPDM00/RiftScope/tree/main) 查看最新开发进度。运行程序请使用上面的 EXE。
 
 | 目录 | 内容 |
 | --- | --- |
@@ -80,7 +84,7 @@ node tools/seed.cjs
 
 ```powershell
 ./tools/build-setup.ps1 -Compiler (Get-Command makensis.exe).Source
-makensis.exe /INPUTCHARSET UTF8 /DOUTPUT_NAME=RiftScope-1.0.0-x64-portable.exe tools/portable.nsi
+makensis.exe /INPUTCHARSET UTF8 /DVERSION=1.0.1 /DOUTPUT_NAME=RiftScope-1.0.1-x64-portable.exe tools/portable.nsi
 ```
 
 ## 反馈与致谢

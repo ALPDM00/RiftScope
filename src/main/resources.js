@@ -299,7 +299,7 @@ class Resources {
       jobs.push(['本机装备',()=>this.updateItems()]);
     if(mode!=='client' && ((!auto && mode!=='connect') || !current.ready || now-(current.fetchedAt||0)>=interval))
       jobs.push(['英雄、装备与符文',()=>this.dd.refresh()]);
-    if(!auto || now-(this.time||0)>=interval)
+    if(!auto || now-(this.time||0)>=interval || (this.lcu?.connected && this.source!=='本机客户端'))
       jobs.push(['海克斯',()=>this.updateHex()]);
     if(!jobs.length) return Promise.resolve(this.status());
     this.message=mode==='repair'?'正在检查资源和图标…':'正在检查游戏资源…';
